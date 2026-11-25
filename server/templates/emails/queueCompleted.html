@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Service Completed – Token {{tokenNumber}}</title>
+</head>
+<body style="margin:0; padding:0; background:#0F172A; font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif; color:#F8FAFC;">
+  <div style="max-width:580px; margin:24px auto; background:#1E293B; border-radius:16px; overflow:hidden; border:1px solid #334155;">
+    <div style="background:linear-gradient(135deg, #7C3AED 0%, #4C1D95 100%); padding:28px 24px; text-align:center;">
+      <h1 style="font-size:28px; font-weight:800; color:#FFFFFF; margin:0;">Smart<span style="color:#C4B5FD;">Q</span></h1>
+      <p style="margin:6px 0 0 0; color:#EDE9FE; font-size:13px;">Service Completion Receipt</p>
+    </div>
+    <div style="padding:32px 28px;">
+      <div style="display:inline-block; padding:4px 10px; border-radius:9999px; font-size:12px; font-weight:700; text-transform:uppercase; background:rgba(52,211,153,0.2); color:#34D399; border:1px solid rgba(52,211,153,0.4); margin-bottom:12px;">
+        Completed
+      </div>
+      <h2 style="font-size:22px; font-weight:700; color:#FFFFFF; margin:0 0 12px 0;">Thank You for Using SmartQ!</h2>
+      <p style="font-size:14px; color:#CBD5E1; line-height:1.6;">
+        Hello <strong style="color:#FFFFFF;">{{customerName}}</strong>, your service session for token <strong style="color:#FFFFFF;">{{tokenNumber}}</strong> at <strong style="color:#FFFFFF;">{{organizationName}}</strong> has been marked as complete.
+      </p>
+
+      <table style="width:100%; border-collapse:collapse; margin:20px 0; background:#0F172A; border-radius:10px; border:1px solid #334155;">
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8; border-bottom:1px solid #1E293B;">Token Number</td>
+          <td style="padding:12px 16px; font-size:13px; color:#A78BFA; font-weight:700; text-align:right; border-bottom:1px solid #1E293B;">{{tokenNumber}}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8; border-bottom:1px solid #1E293B;">Service Category</td>
+          <td style="padding:12px 16px; font-size:13px; color:#FFFFFF; font-weight:600; text-align:right; border-bottom:1px solid #1E293B;">{{serviceName}}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8; border-bottom:1px solid #1E293B;">Completed At</td>
+          <td style="padding:12px 16px; font-size:13px; color:#FFFFFF; font-weight:600; text-align:right; border-bottom:1px solid #1E293B;">{{completedAt}}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8;">Duration</td>
+          <td style="padding:12px 16px; font-size:13px; color:#34D399; font-weight:600; text-align:right;">{{actualDurationMinutes}} mins</td>
+        </tr>
+      </table>
+
+      <p style="font-size:13px; color:#94A3B8; line-height:1.5;">We hope you experienced a smooth, efficient queue. Thank you for using our digital queue management platform.</p>
+    </div>
+    <div style="background:#0F172A; padding:20px; text-align:center; border-top:1px solid #334155;">
+      <p style="font-size:12px; color:#64748B; margin:0;">&copy; {{year}} SmartQ Platform.</p>
+    </div>
+  </div>
+</body>
+</html>

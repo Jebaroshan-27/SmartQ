@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>[Admin Alert] New Customer Booking – Token {{tokenNumber}}</title>
+</head>
+<body style="margin:0; padding:0; background:#0F172A; font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif; color:#F8FAFC;">
+  <div style="max-width:580px; margin:24px auto; background:#1E293B; border-radius:16px; overflow:hidden; border:1px solid #334155;">
+    <div style="background:linear-gradient(135deg, #1E40AF 0%, #1E3A8A 100%); padding:28px 24px; text-align:center;">
+      <h1 style="font-size:28px; font-weight:800; color:#FFFFFF; margin:0;">Smart<span style="color:#93C5FD;">Q</span></h1>
+      <p style="margin:6px 0 0 0; color:#DBEAFE; font-size:13px;">Organization Admin Notification</p>
+    </div>
+    <div style="padding:32px 28px;">
+      <div style="display:inline-block; padding:4px 10px; border-radius:9999px; font-size:12px; font-weight:700; text-transform:uppercase; background:rgba(59,130,246,0.2); color:#60A5FA; border:1px solid rgba(59,130,246,0.4); margin-bottom:12px;">
+        New Registration
+      </div>
+      <h2 style="font-size:22px; font-weight:700; color:#FFFFFF; margin:0 0 12px 0;">New Customer Joined Queue</h2>
+      <p style="font-size:14px; color:#CBD5E1; line-height:1.6;">
+        A new customer queue registration has been recorded for <strong style="color:#FFFFFF;">{{organizationName}}</strong>.
+      </p>
+
+      <table style="width:100%; border-collapse:collapse; margin:20px 0; background:#0F172A; border-radius:10px; border:1px solid #334155;">
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8; border-bottom:1px solid #1E293B;">Token Number</td>
+          <td style="padding:12px 16px; font-size:13px; color:#60A5FA; font-weight:700; text-align:right; border-bottom:1px solid #1E293B;">{{tokenNumber}}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8; border-bottom:1px solid #1E293B;">Customer Name</td>
+          <td style="padding:12px 16px; font-size:13px; color:#FFFFFF; font-weight:600; text-align:right; border-bottom:1px solid #1E293B;">{{customerName}}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8; border-bottom:1px solid #1E293B;">Service Desk / Service</td>
+          <td style="padding:12px 16px; font-size:13px; color:#FFFFFF; font-weight:600; text-align:right; border-bottom:1px solid #1E293B;">{{serviceName}}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8; border-bottom:1px solid #1E293B;">Booking Date</td>
+          <td style="padding:12px 16px; font-size:13px; color:#FFFFFF; font-weight:600; text-align:right; border-bottom:1px solid #1E293B;">{{bookingDate}}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8;">Queue Length</td>
+          <td style="padding:12px 16px; font-size:13px; color:#FBBF24; font-weight:700; text-align:right;">#{{queuePosition}}</td>
+        </tr>
+      </table>
+
+      <div style="text-align:center; margin:28px 0 10px 0;">
+        <a href="{{dashboardUrl}}" style="display:inline-block; background:#2563EB; color:#FFFFFF; font-size:14px; font-weight:600; text-decoration:none; padding:12px 28px; border-radius:8px;">
+          Open Admin Dashboard
+        </a>
+      </div>
+    </div>
+    <div style="background:#0F172A; padding:20px; text-align:center; border-top:1px solid #334155;">
+      <p style="font-size:12px; color:#64748B; margin:0;">&copy; {{year}} SmartQ Platform.</p>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>📢 IT'S YOUR TURN! Token {{tokenNumber}}</title>
+</head>
+<body style="margin:0; padding:0; background:#0F172A; font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif; color:#F8FAFC;">
+  <div style="max-width:580px; margin:24px auto; background:#1E293B; border-radius:16px; overflow:hidden; border:2px solid #10B981; box-shadow:0 10px 25px -5px rgba(16,185,129,0.3);">
+    <div style="background:linear-gradient(135deg, #059669 0%, #047857 100%); padding:28px 24px; text-align:center;">
+      <h1 style="font-size:28px; font-weight:800; color:#FFFFFF; margin:0;">Smart<span style="color:#A7F3D0;">Q</span></h1>
+      <p style="margin:6px 0 0 0; color:#D1FAE5; font-size:14px; font-weight:700;">🔔 YOUR TURN HAS ARRIVED</p>
+    </div>
+    <div style="padding:32px 28px;">
+      <div style="display:inline-block; padding:6px 14px; border-radius:9999px; font-size:13px; font-weight:800; text-transform:uppercase; background:rgba(16,185,129,0.25); color:#34D399; border:1px solid rgba(16,185,129,0.5); margin-bottom:12px;">
+        Now Calling
+      </div>
+      <h2 style="font-size:24px; font-weight:800; color:#FFFFFF; margin:0 0 12px 0;">Please Proceed to Your Counter</h2>
+      <p style="font-size:14px; color:#CBD5E1; line-height:1.6;">
+        Hello <strong style="color:#FFFFFF;">{{customerName}}</strong>, your token <strong style="color:#34D399;">{{tokenNumber}}</strong> is currently being called at <strong style="color:#FFFFFF;">{{organizationName}}</strong>.
+      </p>
+
+      <div style="background:#064E3B; border:2px solid #10B981; border-radius:12px; padding:24px; text-align:center; margin:24px 0;">
+        <div style="font-size:13px; text-transform:uppercase; color:#A7F3D0; font-weight:700; letter-spacing:1px;">Proceed Directly To</div>
+        <div style="font-size:32px; font-weight:800; color:#FFFFFF; margin:8px 0;">Counter {{counterNumber}}</div>
+        <div style="font-size:16px; color:#6EE7B7; font-weight:600;">{{counterName}}</div>
+        <div style="margin-top:14px; font-family:'Courier New',Courier,monospace; font-size:24px; font-weight:800; color:#FBBF24;">Token {{tokenNumber}}</div>
+      </div>
+
+      <table style="width:100%; border-collapse:collapse; margin:20px 0; background:#0F172A; border-radius:10px; border:1px solid #334155;">
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8; border-bottom:1px solid #1E293B;">Service Desk</td>
+          <td style="padding:12px 16px; font-size:13px; color:#FFFFFF; font-weight:600; text-align:right; border-bottom:1px solid #1E293B;">Counter {{counterNumber}} – {{counterName}}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8; border-bottom:1px solid #1E293B;">Assigned Staff</td>
+          <td style="padding:12px 16px; font-size:13px; color:#FFFFFF; font-weight:600; text-align:right; border-bottom:1px solid #1E293B;">{{staffName}}</td>
+        </tr>
+        <tr>
+          <td style="padding:12px 16px; font-size:13px; color:#94A3B8;">Branch</td>
+          <td style="padding:12px 16px; font-size:13px; color:#FFFFFF; font-weight:600; text-align:right;">{{branchName}}</td>
+        </tr>
+      </table>
+
+      <div style="text-align:center; margin:28px 0 10px 0;">
+        <a href="{{trackingUrl}}" style="display:inline-block; background:#059669; color:#FFFFFF; font-size:15px; font-weight:700; text-decoration:none; padding:14px 32px; border-radius:8px;">
+          View Counter Directions
+        </a>
+      </div>
+    </div>
+    <div style="background:#0F172A; padding:20px; text-align:center; border-top:1px solid #334155;">
+      <p style="font-size:12px; color:#64748B; margin:0;">&copy; {{year}} SmartQ Platform.</p>
+    </div>
+  </div>
+</body>
+</html>
