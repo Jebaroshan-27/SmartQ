@@ -7,7 +7,15 @@ import { renderEmailTemplate } from './emailTemplateService.js';
 import { emitToUser, emitToBranch } from '../sockets/socketHandler.js';
 import { ROLES } from '../config/constants.js';
 
-const getClientBaseUrl = () => (process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/$/, '');
+import { normalizeOrigin } from '../config/env.js';
+
+const getClientBaseUrl = () => {
+  const firstClientUrl = (process.env.CLIENT_URL || '')
+    .split(',')
+    .map(normalizeOrigin)
+    .find(Boolean);
+  return firstClientUrl || 'http://localhost:3000';
+};
 const CLIENT_BASE_URL = getClientBaseUrl();
 
 /**

@@ -38,19 +38,21 @@ export default function GoogleAuthButton({
       .get('/auth/google/client-id')
       .then((res) => {
         if (!isMounted) return;
-        const cid = res.data?.data?.clientId;
-        if (cid && !cid.includes('your_google_client_id_here')) {
+        const cid = res?.data?.clientId ?? res?.data?.data?.clientId;
+        if (cid && !cid.includes('your_google_client_id')) {
           setActiveClientId(cid);
         } else {
           setRenderError(
-            'Google OAuth is not configured. Please set GOOGLE_CLIENT_ID in server/.env.'
+            'Google OAuth is not configured on the backend server.'
           );
         }
       })
       .catch((err) => {
         if (!isMounted) return;
         setRenderError(
-          err.response?.data?.message || 'Unable to connect to Google authentication service.'
+          err?.message ||
+            err?.response?.data?.message ||
+            'Unable to connect to Google authentication service.'
         );
       })
       .finally(() => {

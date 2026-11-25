@@ -27,10 +27,28 @@ import {
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
 import { ROLES } from '../config/constants.js';
 
+const getRazorpayCredentials = () => {
+  const key_id = process.env.RAZORPAY_KEY_ID;
+  const key_secret = process.env.RAZORPAY_KEY_SECRET;
+
+  if (!key_id || !key_secret) {
+    if (process.env.NODE_ENV === 'production') {
+      const configErr = new Error('Razorpay payment credentials are not configured on the server.');
+      configErr.statusCode = 503;
+      throw configErr;
+    }
+    return {
+      key_id: key_id || 'rzp_test_SmartQTestKey1234',
+      key_secret: key_secret || 'rzp_test_secret_key_smartq_test',
+    };
+  }
+
+  return { key_id, key_secret };
+};
+
 // Lazy-initialize Razorpay instance with credentials from environment
 const getRazorpayInstance = () => {
-  const key_id = process.env.RAZORPAY_KEY_ID || 'rzp_test_SmartQTestKey1234';
-  const key_secret = process.env.RAZORPAY_KEY_SECRET || 'rzp_test_secret_key_smartq_test';
+  const { key_id, key_secret } = getRazorpayCredentials();
   return new Razorpay({ key_id, key_secret });
 };
 
@@ -279,8 +297,7 @@ export const createPaymentOrder = async (req, res, next) => {
       return errorResponse(res, 400, 'Invalid payment amount.');
     }
 
-    const key_id = process.env.RAZORPAY_KEY_ID || 'rzp_test_SmartQTestKey1234';
-    const key_secret = process.env.RAZORPAY_KEY_SECRET || 'rzp_test_secret_key_smartq_test';
+    const { key_id } = getRazorpayCredentials();
 
     // Amount in paise (1 INR = 100 paise)
     const amountInPaise = Math.round(amount * 100);
@@ -390,7 +407,7 @@ export const verifyPayment = async (req, res, next) => {
     }
 
     // 2. Cryptographic Signature Verification
-    const key_secret = process.env.RAZORPAY_KEY_SECRET || 'rzp_test_secret_key_smartq_test';
+    const { key_secret } = getRazorpayCredentials();
     const bodyToSign = `${razorpayOrderId}|${razorpayPaymentId}`;
     const expectedSignature = crypto
       .createHmac('sha256', key_secret)

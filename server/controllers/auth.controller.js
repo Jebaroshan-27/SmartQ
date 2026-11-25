@@ -36,9 +36,14 @@ const generateTokens = (user) => {
 };
 
 const getRefreshCookieOptions = () => {
+  const hasHttpsClient = (process.env.CLIENT_URL || '')
+    .split(',')
+    .some((origin) => origin.trim().toLowerCase().startsWith('https://'));
   const isProdHttps =
-    process.env.NODE_ENV === 'production' &&
-    (process.env.CLIENT_URL || '').startsWith('https://');
+    hasHttpsClient ||
+    (process.env.NODE_ENV === 'production' &&
+      !(process.env.CLIENT_URL || '').toLowerCase().includes('http://localhost'));
+
   return {
     httpOnly: true,
     secure: isProdHttps,

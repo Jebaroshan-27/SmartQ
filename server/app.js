@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 
-import { getAllowedClientOrigins } from './config/env.js';
+import { getAllowedClientOrigins, normalizeOrigin } from './config/env.js';
 import { isDBConnected } from './config/db.js';
 
 // Routes
@@ -40,32 +40,36 @@ app.use(
   })
 );
 
-// CORS configuration supporting development & production CLIENT_URL
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin) {
-        return callback(null, true);
-      }
+// CORS configuration supporting development & production CLIENT_URL without wildcard credentials
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin) {
+      return callback(null, true);
+    }
 
-      const cleanOrigin = origin.replace(/\/$/, '');
-      const allowedOrigins = getAllowedClientOrigins();
+    const cleanOrigin = normalizeOrigin(origin);
+    const allowedOrigins = getAllowedClientOrigins();
 
-      if (allowedOrigins.includes(cleanOrigin)) {
-        return callback(null, true);
-      }
+    if (allowedOrigins.includes(cleanOrigin)) {
+      return callback(null, true);
+    }
 
-      if (process.env.NODE_ENV !== 'production') {
-        return callback(null, true);
-      }
+    if (process.env.NODE_ENV !== 'production') {
+      return callback(null, true);
+    }
 
-      return callback(new Error(`Origin ${origin} is not allowed by CORS policy.`));
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-refresh-token'],
-  })
-);
+    const corsError = new Error(`Origin ${origin} is not allowed by CORS policy.`);
+    corsError.statusCode = 403;
+    return callback(corsError);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-refresh-token'],
+  optionsSuccessStatus: 204,
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 // Body and cookie parsers
 app.use(express.json({ limit: '10mb' }));

@@ -1,27 +1,28 @@
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
-import { getJwtAccessSecret, getAllowedClientOrigins } from '../config/env.js';
+import { getJwtAccessSecret, getAllowedClientOrigins, normalizeOrigin } from '../config/env.js';
 
 let ioInstance = null;
 
 export const initSocket = (httpServer, clientOrigin) => {
   const allowedOrigins = getAllowedClientOrigins();
-  const originsList = clientOrigin
-    ? (Array.isArray(clientOrigin) ? clientOrigin : [clientOrigin, ...allowedOrigins])
-    : allowedOrigins;
+  const extraOrigins = clientOrigin
+    ? (Array.isArray(clientOrigin) ? clientOrigin : [clientOrigin]).map(normalizeOrigin).filter(Boolean)
+    : [];
+  const originsList = [...new Set([...extraOrigins, ...allowedOrigins])];
 
   const io = new Server(httpServer, {
     cors: {
       origin: (origin, callback) => {
         if (!origin) return callback(null, true);
-        const cleanOrigin = origin.replace(/\/$/, '');
+        const cleanOrigin = normalizeOrigin(origin);
         if (originsList.includes(cleanOrigin) || process.env.NODE_ENV !== 'production') {
           return callback(null, true);
         }
         return callback(new Error('Origin not allowed by Socket.IO CORS'));
       },
-      methods: ['GET', 'POST'],
+      methods: ['GET', 'POST', 'OPTIONS'],
       credentials: true,
     },
     pingInterval: 25000,

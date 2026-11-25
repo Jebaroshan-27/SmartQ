@@ -3,10 +3,14 @@ import { io } from 'socket.io-client';
 let socket = null;
 
 const getSocketUrl = () => {
-  if (import.meta.env.VITE_SOCKET_URL) {
-    return import.meta.env.VITE_SOCKET_URL.replace(/\/$/, '');
+  const explicitSocketUrl = String(import.meta.env.VITE_SOCKET_URL || '')
+    .trim()
+    .replace(/\/+$/, '');
+  if (explicitSocketUrl) {
+    return explicitSocketUrl;
   }
-  const apiUrl = import.meta.env.VITE_API_URL;
+
+  const apiUrl = String(import.meta.env.VITE_API_URL || '').trim();
   if (apiUrl && /^https?:\/\//i.test(apiUrl)) {
     try {
       return new URL(apiUrl).origin;

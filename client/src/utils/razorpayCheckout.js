@@ -39,8 +39,14 @@ export const openRazorpayModal = async ({
     return;
   }
 
+  const razorpayKey = order.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || '';
+  if (!razorpayKey) {
+    onError?.('Razorpay Key ID is not configured.');
+    return;
+  }
+
   const options = {
-    key: order.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_SmartQTestKey1234',
+    key: razorpayKey,
     amount: order.amount, // in paise
     currency: order.currency || 'INR',
     name: 'SmartQ Platform',

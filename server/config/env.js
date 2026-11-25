@@ -34,16 +34,31 @@ export const getJwtRefreshSecret = () => {
   return secret;
 };
 
+export const normalizeOrigin = (rawUrl) => {
+  const cleaned = String(rawUrl || '').trim().replace(/\/+$/, '');
+  if (!cleaned) return '';
+  try {
+    return new URL(cleaned).origin;
+  } catch {
+    return cleaned;
+  }
+};
+
 export const getAllowedClientOrigins = () => {
   const envOrigins = (process.env.CLIENT_URL || '')
     .split(',')
-    .map((u) => u.trim().replace(/\/$/, ''))
+    .map(normalizeOrigin)
     .filter(Boolean);
 
   if (process.env.NODE_ENV !== 'production') {
-    const devOrigins = ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173'];
+    const devOrigins = [
+      'http://localhost:3000',
+      'http://127.0.0.1:3000',
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+    ];
     return [...new Set([...devOrigins, ...envOrigins])];
   }
 
-  return envOrigins;
+  return [...new Set(envOrigins)];
 };
