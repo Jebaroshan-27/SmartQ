@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import tokenService from '../../services/token.service';
 import counterService from '../../services/counter.service';
 import storage, { STORAGE_KEYS } from '../../services/storage';
+import { joinBranchQueue, leaveBranchQueue } from '../../services/socket';
 import StatusBadge from '../../components/common/StatusBadge';
 import EmptyState from '../../components/common/EmptyState';
 import { formatTime } from '../../utils/formatters';
@@ -24,11 +25,19 @@ export default function QueueManagement() {
 
   useEffect(() => {
     loadTokens();
+    if (effectiveBranchId && effectiveBranchId !== 'main_branch') {
+      joinBranchQueue(effectiveBranchId);
+    }
     const unsub = storage.subscribe(({ key }) => {
       if (key === STORAGE_KEYS.TOKENS) loadTokens();
     });
-    return () => unsub();
-  }, [user]);
+    return () => {
+      unsub();
+      if (effectiveBranchId && effectiveBranchId !== 'main_branch') {
+        leaveBranchQueue(effectiveBranchId);
+      }
+    };
+  }, [user, effectiveBranchId]);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -39,7 +48,7 @@ export default function QueueManagement() {
     .filter((t) => t.status === 'waiting')
     .sort((a, b) => new Date(a.bookedAt) - new Date(b.bookedAt));
 
-  const servingTokens = tokens.filter((t) => t.status === 'serving');
+  const servingTokens = tokens.filter((t) => t.status === 'serving' || t.status === 'called');
 
   const services = ['all', ...new Set(tokens.map((t) => t.serviceName).filter(Boolean))];
 
@@ -53,13 +62,13 @@ export default function QueueManagement() {
     return matchSvc && matchSearch;
   });
 
-  const handleCallNext = () => {
+  const handleCallNext = async () => {
     try {
       if (queueState !== 'running') {
         showToast('Queue is currently paused or stopped.');
         return;
       }
-      const t = tokenService.callNext(effectiveBranchId, effectiveCounterId, user);
+      const t = await tokenService.callNext(effectiveBranchId, effectiveCounterId, user);
       showToast(`Called Token ${t.tokenNumber}!`);
       loadTokens();
     } catch (err) {
@@ -67,16 +76,16 @@ export default function QueueManagement() {
     }
   };
 
-  const handleComplete = (tokenId) => {
-    tokenService.completeToken(tokenId, user);
+  const handleComplete = async (tokenId) => {
+    await tokenService.completeToken(tokenId, user);
     showToast('Token completed.');
     loadTokens();
   };
 
-  const handleSkip = (tokenId) => {
+  const handleSkip = async (tokenId) => {
     const reason = prompt('Reason for skip:', 'No show');
     if (reason) {
-      tokenService.skipToken(tokenId, user, reason);
+      await tokenService.skipToken(tokenId, user, reason);
       showToast('Token skipped.');
       loadTokens();
     }
@@ -267,9 +276,9 @@ export default function QueueManagement() {
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button
-                          onClick={() => {
+                          onClick={async () => {
                             try {
-                              tokenService.callNext(effectiveBranchId, effectiveCounterId, user);
+                              await tokenService.callNext(effectiveBranchId, effectiveCounterId, user);
                               showToast(`Called Token ${t.tokenNumber}`);
                               loadTokens();
                             } catch (e) {

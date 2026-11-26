@@ -1,10 +1,19 @@
 import api from './api';
 import storage, { STORAGE_KEYS } from './storage';
-import { getSocket } from './socket';
+import { getSocket, refreshSocketAuth } from './socket';
+
+const extractRefId = (value) => {
+  if (!value) return null;
+  if (typeof value === 'object') {
+    return value._id ? String(value._id) : value.id ? String(value.id) : null;
+  }
+  return String(value);
+};
 
 class SyncService {
   constructor() {
     this.isInitialized = false;
+    this.boundSocket = null;
   }
 
   // Normalize Mongo document _id to id so frontend components continue working seamlessly
@@ -22,14 +31,80 @@ class SyncService {
     return list.map((item) => this.normalizeDoc(item));
   }
 
+  normalizeTokenDoc(doc, existing = null) {
+    if (!doc || typeof doc !== 'object') return doc;
+    const base = this.normalizeDoc(doc);
+
+    const orgName =
+      doc.organizationName ||
+      (typeof doc.organizationId === 'object' ? doc.organizationId?.name : null) ||
+      existing?.organizationName ||
+      'Organization';
+    const branchName =
+      doc.branchName ||
+      (typeof doc.branchId === 'object' ? doc.branchId?.name : null) ||
+      existing?.branchName ||
+      'Main Branch';
+    const serviceName =
+      doc.serviceName ||
+      (typeof doc.serviceId === 'object' ? doc.serviceId?.name : null) ||
+      existing?.serviceName ||
+      'General Service';
+    const counterName =
+      doc.counterName ||
+      (typeof doc.counterId === 'object'
+        ? doc.counterId?.name ||
+          (doc.counterId?.counterNumber ? `Counter ${doc.counterId.counterNumber}` : '')
+        : null) ||
+      existing?.counterName ||
+      '';
+    const staffName =
+      doc.staffName ||
+      (typeof doc.staffId === 'object' ? doc.staffId?.name : null) ||
+      existing?.staffName ||
+      '';
+
+    return {
+      ...base,
+      organizationId: extractRefId(doc.organizationId) ?? existing?.organizationId ?? null,
+      organizationName: orgName,
+      branchId: extractRefId(doc.branchId) ?? existing?.branchId ?? null,
+      branchName,
+      serviceId: extractRefId(doc.serviceId) ?? existing?.serviceId ?? null,
+      serviceName,
+      counterId: extractRefId(doc.counterId) ?? existing?.counterId ?? null,
+      counterName,
+      staffId: extractRefId(doc.staffId) ?? existing?.staffId ?? null,
+      staffName,
+      customerId: extractRefId(doc.customerId) ?? existing?.customerId ?? null,
+    };
+  }
+
+  upsertToken(rawToken) {
+    if (!rawToken || typeof rawToken !== 'object') return;
+    const id = rawToken._id?.toString() || rawToken.id;
+    if (!id) return;
+
+    const existing = storage.getById(STORAGE_KEYS.TOKENS, id);
+    const norm = this.normalizeTokenDoc(rawToken, existing);
+    if (existing) {
+      storage.update(STORAGE_KEYS.TOKENS, id, norm);
+    } else {
+      storage.insert(STORAGE_KEYS.TOKENS, norm);
+    }
+  }
+
   // Initialize and synchronize all collections from MongoDB Atlas
   async initSync() {
     let hasSuperAdmin = null;
     try {
       // 1. Check Super Admin status from MongoDB Atlas
       const superAdminRes = await api.get('/auth/super-admin/check').catch(() => null);
-      if (superAdminRes?.data !== undefined) {
-        hasSuperAdmin = Boolean(superAdminRes.data.hasSuperAdmin);
+      if (
+        superAdminRes?.success === true &&
+        typeof superAdminRes?.data?.hasSuperAdmin === 'boolean'
+      ) {
+        hasSuperAdmin = superAdminRes.data.hasSuperAdmin;
         const users = storage.getAll(STORAGE_KEYS.USERS);
 
         if (hasSuperAdmin) {
@@ -86,8 +161,8 @@ class SyncService {
 
       // 6. Fetch Tokens
       const tokensRes = await api.get('/tokens').catch(() => null);
-      if (tokensRes?.data) {
-        const normalized = this.normalizeList(tokensRes.data);
+      if (Array.isArray(tokensRes?.data)) {
+        const normalized = tokensRes.data.map((t) => this.normalizeTokenDoc(t));
         storage.set(STORAGE_KEYS.TOKENS, normalized);
       }
 
@@ -130,45 +205,107 @@ class SyncService {
 
   // Socket event listener setup
   setupSocketListeners() {
-    const socket = getSocket();
+    const socket = refreshSocketAuth() || getSocket();
     if (!socket) return;
 
+    const events = [
+      'token:booked',
+      'token:new',
+      'token:called',
+      'token:recalled',
+      'token:serving',
+      'token:completed',
+      'token:cancelled',
+      'token:no_show',
+      'token:updated',
+      'queue:updated',
+      'counter:updated',
+      'counter:deleted',
+      'organization:updated',
+      'notification:new',
+    ];
+    events.forEach((evt) => socket.off(evt));
+    this.boundSocket = socket;
+
     socket.on('token:booked', (token) => {
-      const norm = this.normalizeDoc(token);
-      const tokens = storage.getAll(STORAGE_KEYS.TOKENS);
-      if (!tokens.some((t) => String(t.id) === String(norm.id))) {
-        storage.insert(STORAGE_KEYS.TOKENS, norm);
-      }
+      this.upsertToken(token);
+    });
+
+    socket.on('token:new', (token) => {
+      this.upsertToken(token);
     });
 
     socket.on('token:called', (payload) => {
-      const token = payload.token ? this.normalizeDoc(payload.token) : this.normalizeDoc(payload);
-      storage.update(STORAGE_KEYS.TOKENS, token.id, token);
+      const rawToken = payload?.token || payload;
+      this.upsertToken(rawToken);
+      if (payload?.counter) {
+        const normCounter = this.normalizeDoc(payload.counter);
+        const existingCounter = storage.getById(STORAGE_KEYS.COUNTERS, normCounter.id);
+        if (existingCounter) {
+          storage.update(STORAGE_KEYS.COUNTERS, normCounter.id, normCounter);
+        } else {
+          storage.insert(STORAGE_KEYS.COUNTERS, normCounter);
+        }
+      }
+    });
+
+    socket.on('token:recalled', (token) => {
+      this.upsertToken(token);
     });
 
     socket.on('token:serving', (token) => {
-      const norm = this.normalizeDoc(token);
-      storage.update(STORAGE_KEYS.TOKENS, norm.id, norm);
+      this.upsertToken(token);
     });
 
     socket.on('token:completed', (token) => {
-      const norm = this.normalizeDoc(token);
-      storage.update(STORAGE_KEYS.TOKENS, norm.id, norm);
+      this.upsertToken(token);
     });
 
     socket.on('token:cancelled', (token) => {
-      const norm = this.normalizeDoc(token);
-      storage.update(STORAGE_KEYS.TOKENS, norm.id, norm);
+      this.upsertToken(token);
     });
 
     socket.on('token:no_show', (token) => {
-      const norm = this.normalizeDoc(token);
-      storage.update(STORAGE_KEYS.TOKENS, norm.id, norm);
+      this.upsertToken(token);
+    });
+
+    socket.on('token:updated', (token) => {
+      this.upsertToken(token);
+    });
+
+    socket.on('queue:updated', async (payload) => {
+      if (!payload?.branchId) return;
+      try {
+        const res = await api.get('/tokens', {
+          params: { branchId: extractRefId(payload.branchId) },
+        });
+        if (Array.isArray(res?.data)) {
+          const branchIdStr = extractRefId(payload.branchId);
+          const freshBranchTokens = res.data.map((t) => this.normalizeTokenDoc(t));
+          const otherTokens = storage
+            .getAll(STORAGE_KEYS.TOKENS)
+            .filter((t) => extractRefId(t.branchId) !== branchIdStr);
+          storage.set(STORAGE_KEYS.TOKENS, [...freshBranchTokens, ...otherTokens]);
+        }
+      } catch {
+        // Non-fatal; individual token events already keep local cache updated
+      }
     });
 
     socket.on('counter:updated', (counter) => {
       const norm = this.normalizeDoc(counter);
-      storage.update(STORAGE_KEYS.COUNTERS, norm.id, norm);
+      const existing = storage.getById(STORAGE_KEYS.COUNTERS, norm.id);
+      if (existing) {
+        storage.update(STORAGE_KEYS.COUNTERS, norm.id, norm);
+      } else {
+        storage.insert(STORAGE_KEYS.COUNTERS, norm);
+      }
+    });
+
+    socket.on('counter:deleted', (payload) => {
+      if (payload?.counterId) {
+        storage.delete(STORAGE_KEYS.COUNTERS, payload.counterId);
+      }
     });
 
     socket.on('organization:updated', (org) => {
@@ -178,7 +315,16 @@ class SyncService {
 
     socket.on('notification:new', (notif) => {
       const norm = this.normalizeDoc(notif);
-      storage.insert(STORAGE_KEYS.NOTIFICATIONS, norm);
+      if (!norm?.id) return;
+      const normalizedNotif = {
+        ...norm,
+        userId: extractRefId(norm.userId),
+        organizationId: extractRefId(norm.organizationId),
+      };
+      const existing = storage.getAll(STORAGE_KEYS.NOTIFICATIONS);
+      if (!existing.some((n) => String(n.id) === String(normalizedNotif.id))) {
+        storage.insert(STORAGE_KEYS.NOTIFICATIONS, normalizedNotif);
+      }
     });
   }
 

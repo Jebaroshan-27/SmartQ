@@ -1,6 +1,6 @@
 import storage, { STORAGE_KEYS } from './storage';
-import { hashPassword, generateId } from '../utils/crypto';
 import api from './api';
+import { refreshSocketAuth, disconnectSocket } from './socket';
 
 class AuthService {
   // Check if initial Super Admin exists in local cache
@@ -13,7 +13,14 @@ class AuthService {
   async checkSuperAdminStatus() {
     try {
       const response = await api.get('/auth/super-admin/check');
-      const exists = Boolean(response?.data?.hasSuperAdmin);
+      if (
+        response?.success !== true ||
+        typeof response?.data?.hasSuperAdmin !== 'boolean'
+      ) {
+        throw new Error('Invalid Super Admin status response from backend.');
+      }
+
+      const exists = response.data.hasSuperAdmin;
       if (!exists) {
         const users = storage.getAll(STORAGE_KEYS.USERS);
         const filtered = users.filter((u) => u.role !== 'super_admin');
@@ -23,7 +30,7 @@ class AuthService {
       }
       return exists;
     } catch {
-      return this.hasSuperAdmin();
+      return null;
     }
   }
 
@@ -80,6 +87,7 @@ class AuthService {
     const { user, accessToken } = response.data;
     if (accessToken) {
       localStorage.setItem('smartq_token', accessToken);
+      refreshSocketAuth();
     }
 
     const sessionUser = {
@@ -111,6 +119,7 @@ class AuthService {
     const { user, accessToken, organization } = response.data;
     if (accessToken) {
       localStorage.setItem('smartq_token', accessToken);
+      refreshSocketAuth();
     }
 
     const sessionUser = {
@@ -168,6 +177,7 @@ class AuthService {
     const { user, accessToken, organization } = response.data;
     if (accessToken) {
       localStorage.setItem('smartq_token', accessToken);
+      refreshSocketAuth();
     }
 
     const sessionUser = {
@@ -198,6 +208,7 @@ class AuthService {
     // If profile is complete, session is already issued
     if (data.isProfileComplete && data.accessToken) {
       localStorage.setItem('smartq_token', data.accessToken);
+      refreshSocketAuth();
       const sessionUser = {
         ...data.user,
         id: data.user._id || data.user.id,
@@ -234,6 +245,7 @@ class AuthService {
     const { user, accessToken, organization } = response.data;
     if (accessToken) {
       localStorage.setItem('smartq_token', accessToken);
+      refreshSocketAuth();
     }
 
     const sessionUser = {
@@ -293,6 +305,7 @@ class AuthService {
     }
     localStorage.removeItem('smartq_token');
     storage.remove(STORAGE_KEYS.SESSION);
+    disconnectSocket();
   }
 
   // Update profile

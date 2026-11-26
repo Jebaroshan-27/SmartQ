@@ -5,6 +5,7 @@ import counterService from '../../services/counter.service';
 import branchService from '../../services/branch.service';
 import organizationService from '../../services/organization.service';
 import storage, { STORAGE_KEYS } from '../../services/storage';
+import { joinBranchQueue, leaveBranchQueue } from '../../services/socket';
 import StatusBadge from '../../components/common/StatusBadge';
 import EmptyState from '../../components/common/EmptyState';
 import { formatDate, formatTime } from '../../utils/formatters';
@@ -52,6 +53,10 @@ export default function StaffDashboard() {
 
   useEffect(() => {
     loadData();
+    const staffBranchId = user?.branchId;
+    if (staffBranchId) {
+      joinBranchQueue(staffBranchId);
+    }
     const unsub = storage.subscribe(({ key }) => {
       if (
         key === STORAGE_KEYS.TOKENS ||
@@ -61,7 +66,12 @@ export default function StaffDashboard() {
         loadData();
       }
     });
-    return () => unsub();
+    return () => {
+      unsub();
+      if (staffBranchId) {
+        leaveBranchQueue(staffBranchId);
+      }
+    };
   }, [user]);
 
   const showToast = (msg) => {
@@ -81,19 +91,19 @@ export default function StaffDashboard() {
     .filter((t) => t.status === 'waiting')
     .sort((a, b) => new Date(a.bookedAt) - new Date(b.bookedAt));
   const currentServingToken = tokens.find(
-    (t) => t.status === 'serving' && (t.staffId === user?.id || t.counterId === effectiveCounterId)
-  ) || tokens.find((t) => t.status === 'serving');
+    (t) => (t.status === 'serving' || t.status === 'called') && (t.staffId === user?.id || t.counterId === effectiveCounterId)
+  ) || tokens.find((t) => t.status === 'serving' || t.status === 'called');
   const myCompletedTokens = tokens.filter(
     (t) => t.status === 'completed' && t.staffId === user?.id
   );
 
-  const handleCallNext = () => {
+  const handleCallNext = async () => {
     try {
       if (waitingTokens.length === 0) {
         showToast('No waiting tokens in queue.');
         return;
       }
-      const token = tokenService.callNext(
+      const token = await tokenService.callNext(
         effectiveBranchId,
         effectiveCounterId,
         user
@@ -105,9 +115,9 @@ export default function StaffDashboard() {
     }
   };
 
-  const handleCompleteToken = (tokenId) => {
+  const handleCompleteToken = async (tokenId) => {
     try {
-      tokenService.completeToken(tokenId, user);
+      await tokenService.completeToken(tokenId, user);
       showToast('Token marked as completed.');
       loadData();
     } catch (err) {
@@ -115,10 +125,10 @@ export default function StaffDashboard() {
     }
   };
 
-  const handleSkipToken = (tokenId) => {
+  const handleSkipToken = async (tokenId) => {
     const reason = prompt('Enter reason for skipping token (e.g. Customer did not show up):', 'No show');
     if (reason !== null) {
-      tokenService.skipToken(tokenId, user, reason);
+      await tokenService.skipToken(tokenId, user, reason);
       showToast('Token skipped.');
       loadData();
     }
@@ -381,9 +391,9 @@ export default function StaffDashboard() {
                       {formatTime(t.bookedAt)}
                     </span>
                     <button
-                      onClick={() => {
+                      onClick={async () => {
                         try {
-                          tokenService.callNext(effectiveBranchId, effectiveCounterId, user);
+                          await tokenService.callNext(effectiveBranchId, effectiveCounterId, user);
                           showToast(`Called token ${t.tokenNumber}`);
                           loadData();
                         } catch (e) {

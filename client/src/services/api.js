@@ -1,17 +1,37 @@
 import axios from 'axios';
+import { refreshSocketAuth } from './socket';
 
-export const resolveApiBaseUrl = (rawUrl) => {
+const isAbsoluteHttpUrl = (value) => /^https?:\/\//i.test(String(value || '').trim());
+
+export const resolveApiBaseUrl = (rawUrl, { isProd = import.meta.env.PROD } = {}) => {
   const cleaned = String(rawUrl || '').trim().replace(/\/+$/, '');
-  if (!cleaned) {
-    return '/api';
+
+  if (!cleaned || cleaned === '/api') {
+    return isProd ? '' : '/api';
   }
-  if (cleaned === '/api' || /\/api$/i.test(cleaned)) {
-    return cleaned;
+
+  if (!isAbsoluteHttpUrl(cleaned)) {
+    if (isProd) {
+      return '';
+    }
+    const withLeadingSlash = cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
+    return `${withLeadingSlash.replace(/(?:\/api)+$/i, '')}/api`;
   }
-  return `${cleaned}/api`;
+
+  const withoutDuplicateApi = cleaned.replace(/(?:\/api)+$/i, '');
+  return `${withoutDuplicateApi}/api`;
 };
 
 export const API_BASE_URL = resolveApiBaseUrl(import.meta.env.VITE_API_URL);
+export const isApiConfigured = import.meta.env.PROD
+  ? isAbsoluteHttpUrl(API_BASE_URL)
+  : Boolean(API_BASE_URL);
+
+if (import.meta.env.PROD && !isApiConfigured) {
+  console.error(
+    '[SmartQ API] VITE_API_URL must be set to your backend HTTPS URL (for example, https://your-backend.onrender.com). Relative "/api" URLs are disabled in production.'
+  );
+}
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -21,9 +41,27 @@ const api = axios.create({
   },
 });
 
-// Request interceptor to attach JWT access token
+// Request interceptor: validate production URL, prevent duplicate /api prefixes, attach JWT
 api.interceptors.request.use(
   (config) => {
+    const effectiveBase = config.baseURL ?? API_BASE_URL;
+    if (import.meta.env.PROD && !isAbsoluteHttpUrl(effectiveBase) && !isAbsoluteHttpUrl(config.url)) {
+      return Promise.reject(
+        new Error(
+          'Production API URL is not configured. Set VITE_API_URL to your Render backend URL.'
+        )
+      );
+    }
+
+    if (typeof config.url === 'string' && !isAbsoluteHttpUrl(config.url)) {
+      const normalizedPath = config.url.startsWith('/') ? config.url : `/${config.url}`;
+      if (/\/api$/i.test(String(effectiveBase)) && /^\/api(?:\/|$)/i.test(normalizedPath)) {
+        config.url = normalizedPath.replace(/^\/api(?=\/|$)/i, '') || '/';
+      } else {
+        config.url = normalizedPath;
+      }
+    }
+
     const token = localStorage.getItem('smartq_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -83,6 +121,10 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
+        if (import.meta.env.PROD && !isAbsoluteHttpUrl(API_BASE_URL)) {
+          throw new Error('Production API URL (VITE_API_URL) is not configured.');
+        }
+
         const refreshResponse = await axios.post(
           `${API_BASE_URL}/auth/refresh`,
           {},
@@ -94,6 +136,7 @@ api.interceptors.response.use(
           localStorage.setItem('smartq_token', newAccessToken);
           api.defaults.headers.common.Authorization = `Bearer ${newAccessToken}`;
           originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+          refreshSocketAuth();
           processQueue(null, newAccessToken);
           return api(originalRequest);
         }

@@ -4,6 +4,12 @@ import notificationService from './notification.service';
 import activityService from './activity.service';
 import api from './api';
 
+const getRefId = (val) => {
+  if (!val) return '';
+  if (typeof val === 'object') return String(val._id || val.id || '');
+  return String(val);
+};
+
 class TokenService {
   getAll() {
     return storage.getAll(STORAGE_KEYS.TOKENS);
@@ -14,31 +20,35 @@ class TokenService {
   }
 
   getByCustomer(customerId) {
+    const targetId = getRefId(customerId);
     return storage.query(
       STORAGE_KEYS.TOKENS,
-      (t) => String(t.customerId) === String(customerId)
+      (t) => getRefId(t.customerId) === targetId
     );
   }
 
   getByBranch(branchId) {
+    const targetId = getRefId(branchId);
     return storage.query(
       STORAGE_KEYS.TOKENS,
-      (t) => String(t.branchId) === String(branchId)
+      (t) => getRefId(t.branchId) === targetId
     );
   }
 
   getByOrganization(organizationId) {
+    const targetId = getRefId(organizationId);
     return storage.query(
       STORAGE_KEYS.TOKENS,
-      (t) => String(t.organizationId) === String(organizationId)
+      (t) => getRefId(t.organizationId) === targetId
     );
   }
 
   // Live queue list for staff and customer tracking
   getLiveQueue(branchId, serviceId = null) {
     const tokens = this.getByBranch(branchId);
+    const targetServiceId = serviceId ? getRefId(serviceId) : '';
     return tokens.filter((t) => {
-      const matchService = serviceId ? String(t.serviceId) === String(serviceId) : true;
+      const matchService = targetServiceId ? getRefId(t.serviceId) === targetServiceId : true;
       return matchService && (t.status === 'waiting' || t.status === 'serving' || t.status === 'called');
     });
   }
@@ -46,10 +56,12 @@ class TokenService {
   // Recalculate queue positions for all waiting tokens in a branch
   recalculateQueuePositions(branchId, serviceId = null) {
     const allTokens = storage.getAll(STORAGE_KEYS.TOKENS);
+    const targetBranchId = getRefId(branchId);
+    const targetServiceId = serviceId ? getRefId(serviceId) : '';
     const waitingTokens = allTokens
       .filter((t) => {
-        const matchBranch = String(t.branchId) === String(branchId);
-        const matchService = serviceId ? String(t.serviceId) === String(serviceId) : true;
+        const matchBranch = getRefId(t.branchId) === targetBranchId;
+        const matchService = targetServiceId ? getRefId(t.serviceId) === targetServiceId : true;
         return matchBranch && matchService && t.status === 'waiting';
       })
       .sort((a, b) => new Date(a.bookedAt) - new Date(b.bookedAt));
@@ -114,8 +126,10 @@ class TokenService {
     } catch (err) {
       if (
         err.code === 'TOKEN_LIMIT_REACHED' ||
+        err.errors?.code === 'TOKEN_LIMIT_REACHED' ||
         err.data?.code === 'TOKEN_LIMIT_REACHED' ||
         err.response?.data?.code === 'TOKEN_LIMIT_REACHED' ||
+        err.status === 403 ||
         err.response?.status === 403
       ) {
         throw new Error(
@@ -210,6 +224,10 @@ class TokenService {
         const norm = {
           ...token,
           id: token._id || token.id,
+          organizationId: getRefId(token.organizationId) || undefined,
+          branchId: getRefId(token.branchId) || branchId,
+          serviceId: getRefId(token.serviceId) || undefined,
+          serviceName: token.serviceId?.name || token.serviceName,
           counterId,
           counterName: response.data.counter?.name || `Counter ${response.data.counter?.counterNumber || 1}`,
           staffId: staffUser.id || staffUser._id,

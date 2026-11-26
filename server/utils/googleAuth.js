@@ -6,11 +6,11 @@ import { OAuth2Client } from 'google-auth-library';
  * @returns {Promise<object>} Extracted verified Google profile
  */
 export const verifyGoogleIdToken = async (idToken) => {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientId = process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID;
 
   if (!clientId) {
     throw new Error(
-      'Google OAuth is not configured on the server. Please set GOOGLE_CLIENT_ID in server/.env.'
+      'Google OAuth is not configured on the server. Please set GOOGLE_CLIENT_ID in server environment variables.'
     );
   }
 

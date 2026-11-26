@@ -2,6 +2,7 @@ import './config/env.js';
 import http from 'http';
 import app from './app.js';
 import connectDB, { disconnectDB, maskMongoUri } from './config/db.js';
+import { getAllowedClientOrigins } from './config/env.js';
 import { initSocket } from './sockets/socketHandler.js';
 import { initSubscriptionScheduler } from './jobs/subscriptionRenewalJob.js';
 
@@ -32,9 +33,16 @@ async function startServer() {
   });
 
   httpServer.listen(PORT, () => {
+    const allowedOrigins = getAllowedClientOrigins();
+    if (process.env.NODE_ENV === 'production' && allowedOrigins.length === 0) {
+      console.warn(
+        '[Server] WARNING: CLIENT_URL is not configured in production. Browser CORS and Socket.IO requests will be rejected.'
+      );
+    }
     console.log(`\n=================================================`);
     console.log(`  SmartQ Backend Server running on port ${PORT}`);
     console.log(`  Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`  Allowed Origins: ${allowedOrigins.join(', ') || '(none)'}`);
     console.log(`  MongoDB: ${maskMongoUri(process.env.MONGODB_URI)}`);
     console.log(`  Socket.IO: Active and listening`);
     console.log(`=================================================\n`);

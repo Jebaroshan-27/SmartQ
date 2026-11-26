@@ -66,7 +66,8 @@ export default function ForgotPassword() {
       );
     } catch (err) {
       setError(
-        err.response?.data?.message ||
+        err?.message ||
+          err?.response?.data?.message ||
           'Failed to send password reset code. Please ensure your email is correct.'
       );
     } finally {
@@ -101,7 +102,8 @@ export default function ForgotPassword() {
       }
     } catch (err) {
       setError(
-        err.response?.data?.message ||
+        err?.message ||
+          err?.response?.data?.message ||
           'Invalid or expired verification code. Please try again or request a new code.'
       );
     } finally {
@@ -125,7 +127,8 @@ export default function ForgotPassword() {
       setInfoMessage(res?.message || 'A fresh verification code has been emailed to you.');
     } catch (err) {
       setError(
-        err.response?.data?.message ||
+        err?.message ||
+          err?.response?.data?.message ||
           'Unable to resend verification code right now. Please wait before trying again.'
       );
     } finally {
@@ -160,7 +163,8 @@ export default function ForgotPassword() {
       setStep('success');
     } catch (err) {
       setError(
-        err.response?.data?.message ||
+        err?.message ||
+          err?.response?.data?.message ||
           'Failed to update password. Your reset session may have expired. Please try again.'
       );
     } finally {

@@ -53,6 +53,7 @@ export function getStatusBadge(status) {
         label: 'Waiting',
       };
     case 'serving':
+    case 'called':
     case 'active':
     case 'approved':
     case 'open':

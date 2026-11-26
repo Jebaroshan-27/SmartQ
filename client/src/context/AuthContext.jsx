@@ -13,8 +13,10 @@ export function AuthProvider({ children }) {
 
   const refreshSuperAdminStatus = useCallback(async () => {
     const exists = await authService.checkSuperAdminStatus();
-    setHasSuperAdmin(exists);
-    setSuperAdminChecked(true);
+    if (typeof exists === 'boolean') {
+      setHasSuperAdmin(exists);
+      setSuperAdminChecked(true);
+    }
     return exists;
   }, []);
 
@@ -31,7 +33,7 @@ export function AuthProvider({ children }) {
 
         // 2. Fetch authoritative Super Admin bootstrap status from MongoDB Atlas
         const exists = await authService.checkSuperAdminStatus();
-        if (mounted) {
+        if (mounted && typeof exists === 'boolean') {
           setHasSuperAdmin(exists);
           setSuperAdminChecked(true);
         }

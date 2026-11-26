@@ -3,6 +3,12 @@ import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import tokenService from '../../services/token.service';
 import storage, { STORAGE_KEYS } from '../../services/storage';
+import {
+  joinBranchQueue,
+  leaveBranchQueue,
+  joinTokenRoom,
+  leaveTokenRoom,
+} from '../../services/socket';
 import StatusBadge from '../../components/common/StatusBadge';
 import { formatTime } from '../../utils/formatters';
 
@@ -27,7 +33,10 @@ export default function LiveQueueTracking() {
       activeToken = userTokens.find((t) => t.id === tokenIdParam);
     }
     if (!activeToken) {
-      activeToken = userTokens.find((t) => t.status === 'waiting' || t.status === 'serving') || userTokens[0];
+      activeToken =
+        userTokens.find(
+          (t) => t.status === 'waiting' || t.status === 'serving' || t.status === 'called'
+        ) || userTokens[0];
     }
     setCurrentToken(activeToken || null);
 
@@ -35,15 +44,17 @@ export default function LiveQueueTracking() {
       const branchTokens = tokenService.getByBranch(activeToken.branchId);
       const serving = branchTokens.find(
         (t) =>
-          String(t.serviceId) === String(activeToken.serviceId) &&
-          t.status === 'serving'
+          String(t.serviceId?._id || t.serviceId) ===
+            String(activeToken.serviceId?._id || activeToken.serviceId) &&
+          (t.status === 'serving' || t.status === 'called')
       );
       setNowServingToken(serving || null);
 
       const waiting = branchTokens
         .filter(
           (t) =>
-            String(t.serviceId) === String(activeToken.serviceId) &&
+            String(t.serviceId?._id || t.serviceId) ===
+              String(activeToken.serviceId?._id || activeToken.serviceId) &&
             t.status === 'waiting'
         )
         .sort((a, b) => new Date(a.bookedAt) - new Date(b.bookedAt));
@@ -61,9 +72,20 @@ export default function LiveQueueTracking() {
     return () => unsub();
   }, [user, tokenIdParam]);
 
-  const handleCancel = () => {
+  useEffect(() => {
+    const branchId = currentToken?.branchId?._id || currentToken?.branchId;
+    const tokenId = currentToken?.id || currentToken?._id;
+    if (branchId) joinBranchQueue(branchId);
+    if (tokenId) joinTokenRoom(tokenId);
+    return () => {
+      if (branchId) leaveBranchQueue(branchId);
+      if (tokenId) leaveTokenRoom(tokenId);
+    };
+  }, [currentToken?.branchId, currentToken?.id, currentToken?._id]);
+
+  const handleCancel = async () => {
     if (currentToken && window.confirm('Cancel this token booking?')) {
-      tokenService.cancelToken(currentToken.id, user);
+      await tokenService.cancelToken(currentToken.id, user);
       loadData();
     }
   };
@@ -102,7 +124,7 @@ export default function LiveQueueTracking() {
 
   // Calculate position ahead
   const peopleAhead = Math.max(0, (currentToken.queuePosition || 1) - 1);
-  const isServing = currentToken.status === 'serving';
+  const isServing = currentToken.status === 'serving' || currentToken.status === 'called';
   const isCompleted = currentToken.status === 'completed';
 
   return (

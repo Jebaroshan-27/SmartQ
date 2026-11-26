@@ -29,16 +29,22 @@ export default function MyTokens() {
     return () => unsub();
   }, [user]);
 
-  const activeTokens = tokens.filter((t) => t.status === 'waiting' || t.status === 'serving');
+  const activeTokens = tokens.filter(
+    (t) => t.status === 'waiting' || t.status === 'serving' || t.status === 'called'
+  );
   const pastTokens = tokens.filter(
-    (t) => t.status === 'completed' || t.status === 'cancelled' || t.status === 'skipped'
+    (t) =>
+      t.status === 'completed' ||
+      t.status === 'cancelled' ||
+      t.status === 'skipped' ||
+      t.status === 'no_show'
   );
 
   const displayedTokens = activeTab === 'active' ? activeTokens : pastTokens;
 
-  const handleCancel = (tokenId) => {
+  const handleCancel = async (tokenId) => {
     if (window.confirm('Are you sure you want to cancel this token?')) {
-      tokenService.cancelToken(tokenId, user);
+      await tokenService.cancelToken(tokenId, user);
       loadTokens();
     }
   };

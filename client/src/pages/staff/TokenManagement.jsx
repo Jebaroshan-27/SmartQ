@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import tokenService from '../../services/token.service';
 import counterService from '../../services/counter.service';
 import storage, { STORAGE_KEYS } from '../../services/storage';
+import { joinBranchQueue, leaveBranchQueue } from '../../services/socket';
 import StatusBadge from '../../components/common/StatusBadge';
 import EmptyState from '../../components/common/EmptyState';
 import Modal from '../../components/common/Modal';
@@ -26,11 +27,19 @@ export default function TokenManagement() {
 
   useEffect(() => {
     loadData();
+    if (effectiveBranchId && effectiveBranchId !== 'main_branch') {
+      joinBranchQueue(effectiveBranchId);
+    }
     const unsub = storage.subscribe(({ key }) => {
       if (key === STORAGE_KEYS.TOKENS || key === STORAGE_KEYS.COUNTERS) loadData();
     });
-    return () => unsub();
-  }, [user]);
+    return () => {
+      unsub();
+      if (effectiveBranchId && effectiveBranchId !== 'main_branch') {
+        leaveBranchQueue(effectiveBranchId);
+      }
+    };
+  }, [user, effectiveBranchId]);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -48,9 +57,9 @@ export default function TokenManagement() {
     return matchStatus && matchSearch;
   });
 
-  const handleCallToken = (token) => {
+  const handleCallToken = async (token) => {
     try {
-      tokenService.callNext(effectiveBranchId, user?.counterId || 'counter_1', user);
+      await tokenService.callNext(effectiveBranchId, user?.counterId || 'counter_1', user);
       showToast(`Token ${token.tokenNumber} called.`);
       loadData();
     } catch (err) {
@@ -58,17 +67,17 @@ export default function TokenManagement() {
     }
   };
 
-  const handleComplete = (tokenId) => {
-    tokenService.completeToken(tokenId, user);
+  const handleComplete = async (tokenId) => {
+    await tokenService.completeToken(tokenId, user);
     showToast('Token marked as completed.');
     loadData();
     setSelectedToken(null);
   };
 
-  const handleSkip = (tokenId) => {
+  const handleSkip = async (tokenId) => {
     const reason = prompt('Reason for skip:', 'No show');
     if (reason) {
-      tokenService.skipToken(tokenId, user, reason);
+      await tokenService.skipToken(tokenId, user, reason);
       showToast('Token marked as skipped.');
       loadData();
       setSelectedToken(null);
@@ -248,7 +257,7 @@ export default function TokenManagement() {
 
             {/* Modal Actions */}
             <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-outline">
-              {selectedToken.status === 'serving' && (
+              {(selectedToken.status === 'serving' || selectedToken.status === 'called') && (
                 <>
                   <button
                     onClick={() => handleComplete(selectedToken.id)}

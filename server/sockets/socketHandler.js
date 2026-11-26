@@ -13,6 +13,8 @@ export const initSocket = (httpServer, clientOrigin) => {
   const originsList = [...new Set([...extraOrigins, ...allowedOrigins])];
 
   const io = new Server(httpServer, {
+    transports: ['polling', 'websocket'],
+    allowUpgrades: true,
     cors: {
       origin: (origin, callback) => {
         if (!origin) return callback(null, true);
@@ -23,6 +25,7 @@ export const initSocket = (httpServer, clientOrigin) => {
         return callback(new Error('Origin not allowed by Socket.IO CORS'));
       },
       methods: ['GET', 'POST', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
       credentials: true,
     },
     pingInterval: 25000,
