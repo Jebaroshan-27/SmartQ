@@ -8,7 +8,7 @@ import { getOrCreateSubscription } from '../services/tokenWallet.service.js';
 import OtpVerification from '../models/OtpVerification.js';
 import PlatformSettings from '../models/PlatformSettings.js';
 import ActivityLog from '../models/ActivityLog.js';
-import { sendOtpEmail } from '../utils/emailService.js';
+import { sendOtpEmail, isEmailDeliveryError } from '../utils/emailService.js';
 import { notifySuperAdminOrgRegistration } from '../services/notificationService.js';
 import { verifyGoogleIdToken } from '../utils/googleAuth.js';
 import { successResponse, errorResponse } from '../utils/apiResponse.js';
@@ -24,15 +24,36 @@ const generateTokens = (user) => {
     organizationId: user.organizationId || null,
   };
 
+  const accessExpiry = String(process.env.JWT_ACCESS_EXPIRY || '15m').trim() || '15m';
+  const refreshExpiry = String(process.env.JWT_REFRESH_EXPIRY || '7d').trim() || '7d';
+
   const accessToken = jwt.sign(payload, getJwtAccessSecret(), {
-    expiresIn: process.env.JWT_ACCESS_EXPIRY || '15m',
+    expiresIn: accessExpiry,
   });
 
   const refreshToken = jwt.sign(payload, getJwtRefreshSecret(), {
-    expiresIn: process.env.JWT_REFRESH_EXPIRY || '7d',
+    expiresIn: refreshExpiry,
   });
 
   return { accessToken, refreshToken };
+};
+
+const handleAuthEmailError = (res, next, error) => {
+  if (isEmailDeliveryError(error)) {
+    return errorResponse(res, error.statusCode || 503, error.message);
+  }
+  return next(error);
+};
+
+const dispatchAuthOtpEmail = async (email, rawOtp, purpose, { cleanupOnFailure = true } = {}) => {
+  try {
+    await sendOtpEmail(email, rawOtp, purpose);
+  } catch (mailErr) {
+    if (cleanupOnFailure) {
+      await OtpVerification.deleteMany({ email, purpose }).catch(() => {});
+    }
+    throw mailErr;
+  }
 };
 
 const getRefreshCookieOptions = () => {
@@ -149,8 +170,8 @@ export const register = async (req, res, next) => {
       expiresAt,
     });
 
-    // Send Real OTP via Gmail SMTP (throws clear error if SMTP is not configured)
-    await sendOtpEmail(cleanEmail, rawOtp, 'registration');
+    // Send Real OTP via configured email service
+    await dispatchAuthOtpEmail(cleanEmail, rawOtp, 'registration');
 
     return successResponse(res, 200, 'Verification code sent to your email address.', {
       requireOtp: true,
@@ -158,21 +179,18 @@ export const register = async (req, res, next) => {
       purpose: 'registration',
     });
   } catch (error) {
-    if (error.message && (error.message.includes('SMTP') || error.message.includes('Email'))) {
-      return errorResponse(res, 503, error.message);
-    }
-    next(error);
+    return handleAuthEmailError(res, next, error);
   }
 };
 
 export const verifyRegistrationOtp = async (req, res, next) => {
   try {
-    const { email, otp } = req.body;
+    const { email, otp } = req.body || {};
     if (!email || !otp) {
       return errorResponse(res, 400, 'Email and verification code are required.');
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = String(email).trim().toLowerCase();
     const record = await OtpVerification.findOne({ email: cleanEmail, purpose: 'registration' });
 
     if (!record) {
@@ -316,10 +334,11 @@ export const verifyRegistrationOtp = async (req, res, next) => {
 
 export const login = async (req, res, next) => {
   try {
-    const { identifier, email, phone, password } = req.body;
-    const cleanId = (identifier || email || phone || '').trim().toLowerCase();
+    const { identifier, email, phone, password } = req.body || {};
+    const rawIdentifier = identifier ?? email ?? phone ?? '';
+    const cleanId = String(rawIdentifier).trim().toLowerCase();
 
-    if (!cleanId || !password) {
+    if (!cleanId || typeof password !== 'string' || !password) {
       return errorResponse(res, 400, 'Email/Phone and password are required.');
     }
 
@@ -396,9 +415,11 @@ export const login = async (req, res, next) => {
       expiresAt,
     });
 
-    // Send Real OTP to user's registered email via Gmail SMTP
+    // Send Real OTP to user's registered email
     try {
-      await sendOtpEmail(user.email, rawOtp, 'login');
+      await dispatchAuthOtpEmail(user.email, rawOtp, 'login', {
+        cleanupOnFailure: process.env.NODE_ENV === 'production',
+      });
     } catch (mailErr) {
       console.warn(`[MAIL NOTICE] Email dispatch to ${user.email} notice:`, mailErr.message);
       if (process.env.NODE_ENV === 'production') {
@@ -412,21 +433,18 @@ export const login = async (req, res, next) => {
       purpose: 'login',
     });
   } catch (error) {
-    if (error.message && (error.message.includes('SMTP') || error.message.includes('Email'))) {
-      return errorResponse(res, 503, error.message);
-    }
-    next(error);
+    return handleAuthEmailError(res, next, error);
   }
 };
 
 export const verifyLoginOtp = async (req, res, next) => {
   try {
-    const { email, otp } = req.body;
+    const { email, otp } = req.body || {};
     if (!email || !otp) {
       return errorResponse(res, 400, 'Email and verification code are required.');
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = String(email).trim().toLowerCase();
     const record = await OtpVerification.findOne({ email: cleanEmail, purpose: 'login' });
 
     if (!record) {
@@ -516,7 +534,7 @@ export const getGoogleClientId = async (req, res, next) => {
 
 export const googleAuth = async (req, res, next) => {
   try {
-    const { credential } = req.body;
+    const { credential } = req.body || {};
     if (!credential) {
       return errorResponse(res, 400, 'Google credential token is required.');
     }
@@ -636,7 +654,7 @@ export const googleAuth = async (req, res, next) => {
 
 export const completeProfile = async (req, res, next) => {
   try {
-    const { tempToken, phone, role, organizationName, category, address, city } = req.body;
+    const { tempToken, phone, role, organizationName, category, address, city } = req.body || {};
 
     if (!tempToken) {
       return errorResponse(res, 400, 'Profile completion token is required.');
@@ -752,7 +770,7 @@ export const completeProfile = async (req, res, next) => {
 
 export const forgotPassword = async (req, res, next) => {
   try {
-    const { email } = req.body;
+    const { email } = req.body || {};
     if (!email) {
       return errorResponse(res, 400, 'Email address is required.');
     }
@@ -800,23 +818,20 @@ export const forgotPassword = async (req, res, next) => {
     });
 
     // Send Real OTP
-    await sendOtpEmail(cleanEmail, rawOtp, 'password_reset');
+    await dispatchAuthOtpEmail(cleanEmail, rawOtp, 'password_reset');
 
     return successResponse(res, 200, 'Password reset code sent to your registered email.', {
       email: cleanEmail,
       purpose: 'password_reset',
     });
   } catch (error) {
-    if (error.message && (error.message.includes('SMTP') || error.message.includes('Email'))) {
-      return errorResponse(res, 503, error.message);
-    }
-    next(error);
+    return handleAuthEmailError(res, next, error);
   }
 };
 
 export const verifyResetOtp = async (req, res, next) => {
   try {
-    const { email, otp } = req.body;
+    const { email, otp } = req.body || {};
     if (!email || !otp) {
       return errorResponse(res, 400, 'Email and verification code are required.');
     }
@@ -877,7 +892,7 @@ export const verifyResetOtp = async (req, res, next) => {
 
 export const resetPassword = async (req, res, next) => {
   try {
-    const { email, resetToken, newPassword } = req.body;
+    const { email, resetToken, newPassword } = req.body || {};
     if (!email || !resetToken || !newPassword) {
       return errorResponse(res, 400, 'Email, reset token, and new password are required.');
     }
@@ -938,7 +953,7 @@ export const resetPassword = async (req, res, next) => {
 
 export const resendOtp = async (req, res, next) => {
   try {
-    const { email, purpose } = req.body;
+    const { email, purpose } = req.body || {};
     if (!email || !purpose) {
       return errorResponse(res, 400, 'Email and purpose are required.');
     }
@@ -973,14 +988,11 @@ export const resendOtp = async (req, res, next) => {
     existing.expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
     await existing.save();
 
-    await sendOtpEmail(cleanEmail, rawOtp, purpose);
+    await dispatchAuthOtpEmail(cleanEmail, rawOtp, purpose, { cleanupOnFailure: false });
 
     return successResponse(res, 200, 'A new verification code has been sent to your email.');
   } catch (error) {
-    if (error.message && (error.message.includes('SMTP') || error.message.includes('Email'))) {
-      return errorResponse(res, 503, error.message);
-    }
-    next(error);
+    return handleAuthEmailError(res, next, error);
   }
 };
 
@@ -1176,7 +1188,7 @@ export const getMe = async (req, res, next) => {
 
 export const updateProfile = async (req, res, next) => {
   try {
-    const { name, phone, avatar } = req.body;
+    const { name, phone, avatar } = req.body || {};
     const user = await User.findById(req.user._id);
 
     if (name) user.name = name.trim();
@@ -1193,7 +1205,7 @@ export const updateProfile = async (req, res, next) => {
 
 export const changePassword = async (req, res, next) => {
   try {
-    const { currentPassword, newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body || {};
     if (!currentPassword || !newPassword) {
       return errorResponse(res, 400, 'Current and new passwords are required.');
     }

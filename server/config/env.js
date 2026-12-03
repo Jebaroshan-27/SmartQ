@@ -13,7 +13,7 @@ if (fs.existsSync(serverEnvPath)) {
 }
 
 export const getJwtAccessSecret = () => {
-  const secret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
+  const secret = String(process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || '').trim();
   if (!secret) {
     if (process.env.NODE_ENV === 'production') {
       throw new Error('FATAL: JWT_ACCESS_SECRET (or JWT_SECRET) must be defined in production environment.');
@@ -24,7 +24,7 @@ export const getJwtAccessSecret = () => {
 };
 
 export const getJwtRefreshSecret = () => {
-  const secret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
+  const secret = String(process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || '').trim();
   if (!secret) {
     if (process.env.NODE_ENV === 'production') {
       throw new Error('FATAL: JWT_REFRESH_SECRET (or JWT_SECRET) must be defined in production environment.');

@@ -40,8 +40,13 @@ export const errorHandler = (err, req, res, next) => {
     message = 'Authentication token has expired. Please log in again.';
   }
 
-  if (process.env.NODE_ENV !== 'production' && statusCode === 500) {
-    console.error('SERVER ERROR:', err);
+  if (statusCode >= 500) {
+    console.error(
+      `[Server Error] ${req.method} ${req.originalUrl} -> ${statusCode}:`,
+      err.code || '',
+      err.message,
+      process.env.NODE_ENV !== 'production' ? err : ''
+    );
   }
 
   return errorResponse(res, statusCode, message, errors);
